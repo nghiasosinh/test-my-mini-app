@@ -1,0 +1,22 @@
+title = "Custom Gitleaks config for git-secret-guardrail"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "internal-api-token"
+description = "Detect simulated internal API tokens"
+regex = '''INTERNAL_API_[A-Z0-9]{16}'''
+keywords = ["INTERNAL_API_"]
+
+[[allowlists]]
+description = "Ignore test fixtures directory"
+paths = [
+  '''(^|/)tests/fixtures/''',
+]
+
+[[allowlists]]
+description = "Ignore repeated demo token pattern"
+regexes = [
+  '''INTERNAL_API_DEMO[A-Z0-9]{12}''',
+]
