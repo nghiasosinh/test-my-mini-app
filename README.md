@@ -20,8 +20,9 @@
 # Kiểm tra cấu hình môi trường
 python3 main.py info
 
-# Thêm công việc mới
+# Thêm 1 hoặc nhiều công việc cùng lúc
 python3 main.py add "Viết tài liệu hướng dẫn"
+python3 main.py add "Đi chợ" "Nấu cơm" "Tập thể dục"
 
 # Xem danh sách công việc
 python3 main.py list
@@ -29,6 +30,8 @@ python3 main.py list
 # Đánh dấu hoàn thành công việc theo ID
 python3 main.py done 1
 
-# Xóa công việc theo ID
+# Xóa 1, nhiều hoặc toàn bộ công việc
 python3 main.py delete 1
+python3 main.py delete 2 3
+python3 main.py delete --all
 ```

@@ -57,12 +57,27 @@ def save_todos(todos: list[dict[str, Any]]) -> None:
     )
 
 
-def cmd_add(title: str) -> None:
+def cmd_add(titles: list[str]) -> None:
     todos = load_todos()
     next_id = max((item["id"] for item in todos), default=0) + 1
-    todos.append({"id": next_id, "title": title, "done": False})
+    added: list[dict[str, Any]] = []
+
+    for raw_title in titles:
+        title = raw_title.strip()
+        if not title:
+            continue
+        item = {"id": next_id, "title": title, "done": False}
+        todos.append(item)
+        added.append(item)
+        next_id += 1
+
+    if not added:
+        print("Không có nội dung công việc hợp lệ để thêm.")
+        return
+
     save_todos(todos)
-    print(f"Đã thêm công việc #{next_id}: {title}")
+    for item in added:
+        print(f"Đã thêm công việc #{item['id']}: {item['title']}")
 
 
 def cmd_list() -> None:
@@ -87,14 +102,33 @@ def cmd_done(todo_id: int) -> None:
     print(f"Không tìm thấy công việc #{todo_id}.")
 
 
-def cmd_delete(todo_id: int) -> None:
+def cmd_delete(todo_ids: list[int], delete_all: bool = False) -> None:
     todos = load_todos()
-    new_todos = [item for item in todos if item["id"] != todo_id]
-    if len(new_todos) == len(todos):
-        print(f"Không tìm thấy công việc #{todo_id}.")
+
+    if delete_all:
+        if not todos:
+            print("Danh sách công việc hiện đang trống.")
+            return
+        count = len(todos)
+        save_todos([])
+        print(f"Đã xóa toàn bộ {count} công việc.")
         return
-    save_todos(new_todos)
-    print(f"Đã xóa công việc #{todo_id}.")
+
+    unique_ids = list(dict.fromkeys(todo_ids))
+    existing_ids = {item["id"] for item in todos}
+    deleted_ids = [tid for tid in unique_ids if tid in existing_ids]
+    missing_ids = [tid for tid in unique_ids if tid not in existing_ids]
+
+    if deleted_ids:
+        deleted_set = set(deleted_ids)
+        new_todos = [item for item in todos if item["id"] not in deleted_set]
+        save_todos(new_todos)
+        deleted_str = ", ".join(f"#{tid}" for tid in deleted_ids)
+        print(f"Đã xóa công việc: {deleted_str}.")
+
+    if missing_ids:
+        missing_str = ", ".join(f"#{tid}" for tid in missing_ids)
+        print(f"Không tìm thấy công việc: {missing_str}.")
 
 
 def cmd_info(config: dict[str, str]) -> None:
@@ -109,16 +143,33 @@ def build_parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    add_parser = subparsers.add_parser("add", help="Thêm công việc mới")
-    add_parser.add_argument("title", help="Nội dung công việc")
+    add_parser = subparsers.add_parser("add", help="Thêm một hoặc nhiều công việc mới")
+    add_parser.add_argument(
+        "titles",
+        nargs="+",
+        help="Một hoặc nhiều nội dung công việc",
+    )
 
     subparsers.add_parser("list", help="Hiển thị danh sách công việc")
 
     done_parser = subparsers.add_parser("done", help="Đánh dấu hoàn thành công việc")
     done_parser.add_argument("id", type=int, help="ID công việc")
 
-    delete_parser = subparsers.add_parser("delete", help="Xóa công việc")
-    delete_parser.add_argument("id", type=int, help="ID công việc")
+    delete_parser = subparsers.add_parser(
+        "delete", help="Xóa một, nhiều hoặc toàn bộ công việc"
+    )
+    delete_parser.add_argument(
+        "ids",
+        nargs="*",
+        type=int,
+        help="Một hoặc nhiều ID công việc cần xóa",
+    )
+    delete_parser.add_argument(
+        "-a",
+        "--all",
+        action="store_true",
+        help="Xóa toàn bộ danh sách công việc",
+    )
 
     subparsers.add_parser("info", help="Kiểm tra trạng thái cấu hình từ .env")
     return parser
@@ -132,13 +183,17 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.command == "add":
-        cmd_add(args.title)
+        cmd_add(args.titles)
     elif args.command == "list":
         cmd_list()
     elif args.command == "done":
         cmd_done(args.id)
     elif args.command == "delete":
-        cmd_delete(args.id)
+        if args.all and args.ids:
+            parser.error("Không thể dùng đồng thời danh sách ID và cờ --all.")
+        if not args.all and not args.ids:
+            parser.error("Vui lòng nhập ít nhất một ID hoặc dùng --all để xóa tất cả.")
+        cmd_delete(args.ids, delete_all=args.all)
     elif args.command == "info":
         cmd_info(config)
 
